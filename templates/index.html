@@ -455,7 +455,7 @@ button{cursor:pointer}
       </div>
       <div>
         <div class="brand-row"><h1>FLASH <span>GLORY VIP</span></h1><span class="live-pill"><i></i>LIVE</span></div>
-        <p>Live clan telemetry, weekly glory &amp; bot match console</p>
+        <p id="console-subtitle">Live clan telemetry, weekly glory &amp; bot match console</p>
       </div>
     </div>
     <div class="actions">
@@ -565,7 +565,14 @@ let _indexLoading = false;
 
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));}
 function toast(msg,type="success"){const n=document.createElement("div");n.className="toast "+type;n.textContent=msg;$("toasts").appendChild(n);setTimeout(()=>n.remove(),3200);}
-async function request(url,options={}){const r=await fetch(url,options);let d;try{d=await r.json()}catch{throw Error("Unreadable server response")};if(!r.ok)throw Error(d.error||"Request failed");return d;}
+async function request(url,options={}){
+  const r=await fetch(url,options);
+  if(r.status===401){ location.href="/"; throw Error("Session expired"); }
+  let d;
+  try{d=await r.json()}catch{throw Error("Unreadable server response")};
+  if(!r.ok)throw Error(d.error||"Request failed");
+  return d;
+}
 
 function getAccountGuildInfo(a){
   const uid = String(a.uid || "");
@@ -825,6 +832,10 @@ async function load(){
   try{
     const [d, td] = await Promise.all([request("/api/stats"), request("/api/teams")]);
     window.maxConcurrent = (d && d.max_concurrent_matches !== undefined) ? Number(d.max_concurrent_matches) : 0;
+    if(d && d.username){
+      const sub = $("console-subtitle");
+      if(sub) sub.textContent = `@${d.username} · Live clan telemetry, weekly glory & bot match console`;
+    }
     allAccounts = d.accounts || [];
     allTeams = (td && td.teams) ? td.teams : [];
     clanMap = d.clans || {};

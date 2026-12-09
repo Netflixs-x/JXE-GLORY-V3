@@ -1700,6 +1700,7 @@ async function loadBots(){
     _loadingBots = true;
     try{
         const [sr, tr] = await Promise.all([fetch("/api/stats"), fetch("/api/teams")]);
+        if(sr.status === 401 || tr.status === 401){ location.href = "/"; return; }
         const d = await sr.json();
         const td = await tr.json();
         const accs = d.accounts || [];
@@ -1711,12 +1712,14 @@ async function loadBots(){
 
         const teams = (td.ok && td.teams) ? td.teams : [];
         const myGuildIds = new Set((me.guilds||[]).map(g => String(g.guild_id || g.clan_id || "")));
-        let myTeams = me.is_admin
+        const uname = String(me.username || "").trim().toLowerCase();
+        const myTeams = me.is_admin
             ? teams
-            : teams.filter(t => myGuildIds.has(String(t.clan_id || t.group_id || t.guild_id || "")));
-        if (!me.is_admin && myTeams.length === 0 && myGuildIds.size === 0 && teams.length > 0) {
-            myTeams = teams;
-        }
+            : teams.filter(t => {
+                const tOwner = String(t.owner || "").trim().toLowerCase();
+                if (tOwner) return !uname || tOwner === uname;
+                return myGuildIds.has(String(t.clan_id || t.group_id || t.guild_id || ""));
+            });
         const seenClans = new Set();
         await Promise.all(myTeams.map(async team => {
             const clanId = String(team.clan_id || team.guild_id || "");
@@ -2819,19 +2822,25 @@ document.addEventListener("click", e => {
     }
 });
 
+function _noticeStoreKey(){
+    const u = String((me && me.username) || "").trim().toLowerCase();
+    return "fg_notices_" + (u || "guest");
+}
 function closeNotice(){
     const t = document.getElementById("notice-title").innerText;
     dismissedNotices.add(t);
-    try{ localStorage.setItem("shappno_notices", JSON.stringify([...dismissedNotices])); }catch(e){}
+    try{ localStorage.setItem(_noticeStoreKey(), JSON.stringify([...dismissedNotices])); }catch(e){}
     document.getElementById("notice-bg").classList.remove("active");
 }
 async function checkNotices(){
+    dismissedNotices = new Set();
     try{
-        const stored = localStorage.getItem("shappno_notices");
+        const stored = localStorage.getItem(_noticeStoreKey());
         if(stored){ dismissedNotices = new Set(JSON.parse(stored)); }
     }catch(e){}
     try{
         const r = await fetch("/api/notices");
+        if(r.status === 401) return;
         const d = await r.json();
         if(!d.ok || !d.notices || d.notices.length === 0) return;
         const n = d.notices.find(x => !dismissedNotices.has(x.title));
@@ -2845,7 +2854,12 @@ async function checkNotices(){
 function manualRefresh(){ loadBots(); loadMe(); toast("Refreshed", "info"); }
 
 async function logout(){
-    await fetch("/api/auth/logout", {method:"POST"});
+    currentBots = [];
+    currentClans = [];
+    _lastStatsData = null;
+    _lastLogs = [];
+    currentSquadExport = null;
+    try{ await fetch("/api/auth/logout", {method:"POST"}); }catch(e){}
     location.href = "/";
 }
 

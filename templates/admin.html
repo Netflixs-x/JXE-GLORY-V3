@@ -793,6 +793,11 @@ async function loadStats(){
     try{
         const r = await fetch("/api/admin/stats");
         const d = await r.json();
+        if(r.status === 401 || d.error === "Unauthorized"){
+            document.getElementById("login-screen").style.display = "flex";
+            document.getElementById("admin-content").style.display = "none";
+            return;
+        }
         if(!d.ok) return;
         document.getElementById("st-users").innerText = d.total_users;
         document.getElementById("st-credits").innerText = d.total_credits === "Unlimited" ? "∞" : d.total_credits;
@@ -852,9 +857,10 @@ async function loadSquads(){
         box.innerHTML = teams.map(t => {
             const gid = String(t.group_id || t.clan_id || "");
             const cName = (t.clan_info && t.clan_info.clan_name) || t.clan_name || ("Guild " + (t.clan_id||""));
+            const ownerTag = t.owner ? ` · <span style="color:var(--green);font-size:11px">@${esc(t.owner)}</span>` : "";
             return `<div class="row" style="flex-wrap:wrap;gap:10px">
                 <div style="flex:1;min-width:180px">
-                    <div class="user-name">#${esc(gid)} · ${esc(cName)} <span style="color:var(--gold);font-size:11px">[${esc(t.region||"BD")}]</span></div>
+                    <div class="user-name">#${esc(gid)} · ${esc(cName)} <span style="color:var(--gold);font-size:11px">[${esc(t.region||"BD")}]</span>${ownerTag}</div>
                     <div class="row-meta">${t.alive_bots||0}/${t.count||4} bots · <b>${t.active_matches||0}</b> live · <b>${t.matches_played||0}</b> done · Guild: <b>${Number(t.group_glory||0).toLocaleString()} G</b></div>
                 </div>
                 <div class="adm-acts">

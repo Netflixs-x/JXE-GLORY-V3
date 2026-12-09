@@ -322,6 +322,8 @@ async function submitForm(e){
     const username = document.getElementById("username").value.trim();
     const password = document.getElementById("password").value;
     const err = document.getElementById("err");
+    const btn = document.getElementById("submit-btn");
+    const origBtnHtml = btn.innerHTML;
     err.innerText = "";
 
     if(mode === "register"){
@@ -332,6 +334,8 @@ async function submitForm(e){
         }
     }
 
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> PLEASE WAIT...';
     try{
         const r = await fetch("/api/auth/" + mode, {
             method:"POST", headers:{"Content-Type":"application/json"},
@@ -346,12 +350,18 @@ async function submitForm(e){
                 });
                 const d2 = await r2.json();
                 if(d2.ok){ location.href = "/dashboard"; return; }
+                err.innerText = d2.error || "Login failed";
+                return;
             } else {
                 location.href = "/dashboard"; return;
             }
         }
         err.innerText = d.error || "Failed";
     }catch(ex){ err.innerText = "Network error"; }
+    finally{
+        btn.disabled = false;
+        btn.innerHTML = origBtnHtml;
+    }
 }
 </script>
 </body>
